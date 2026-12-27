@@ -38,6 +38,8 @@ DELIVERABLES = [
     "uniqueness_check.md",
     "VERIFICATION.md",
     "verify.py",
+    "demo.html",
+    "index.html",
 ]
 PORT = 8093
 VIEWPORT = "1280x800"

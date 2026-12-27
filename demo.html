@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>舆情监测看板 · 单文件演示版（数据内联）</title>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--ink:#1b2330;--muted:#667085;--line:#e4e7ec;--red:#d92d20;--red-bg:#fee4e2;--red-soft:#fff7f6;--green:#067647;--green-bg:#dcfae6;--gray-bg:#eef2f6;--gray-ink:#475467}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif;background:var(--bg);color:var(--ink);padding:20px 24px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px}
+label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+select,input{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi .n{font-size:26px;font-weight:700}
+.kpi .l{font-size:12px;color:var(--muted)}
+.kpi.bad .n{color:var(--red)}
+.kpi.bad{border-color:#fda29b;background:linear-gradient(180deg,#fff 60%,var(--red-soft))}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:14px;margin:0 0 10px;color:var(--muted);font-weight:500}
+.trend-wrap{display:flex;gap:12px}
+canvas{display:block}
+#cvTrend{width:calc(100% - 118px);height:230px}
+#cvSource,#cvTopic{width:100%;height:230px}
+.legend{width:106px;align-self:center;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:8px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:2px;display:inline-block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:12px}
+.pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px}
+.neg{background:var(--red-bg);color:var(--red)}.neu{background:var(--gray-bg);color:var(--gray-ink)}.pos{background:var(--green-bg);color:var(--green)}
+.alert tbody tr{background:var(--red-soft)}
+.flag{display:inline-block;font-size:10px;line-height:14px;padding:0 5px;border-radius:3px;margin-left:4px;vertical-align:1px;color:#fff;background:var(--red)}
+.flag.mid{background:#dc6803}
+.empty{color:var(--muted);padding:20px;text-align:center}
+footer{color:var(--muted);font-size:12px;margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.trend-wrap{flex-direction:column}.legend{width:auto;flex-direction:row}#cvTrend{width:100%}}
+</style>
+</head>
+<body>
+<h1>舆情监测看板</h1>
+<div class="sub">合成演示数据 · 2026-12-20 至 2026-12-26 · 共 <span id="totalN"></span> 条</div>
+
+<div class="bar" id="filterBar">
+  <label>时间范围
+    <select id="fRange"><option value="all">近 7 天</option><option value="3">近 3 天</option><option value="1">今日（12-26）</option></select>
+  </label>
+  <label>渠道
+    <select id="fSource"><option value="">全部</option></select>
+  </label>
+  <label>情绪
+    <select id="fSenti"><option value="">全部</option><option>负面</option><option>中性</option><option>正面</option></select>
+  </label>
+  <label>关键词
+    <input id="fKw" placeholder="如：续航 / 投诉 / 充电" style="min-width:180px">
+  </label>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="n" id="kTotal">0</div><div class="l">总声量</div></div>
+  <div class="kpi bad"><div class="n" id="kNeg">0</div><div class="l">负面条数 / 占比</div></div>
+  <div class="kpi"><div class="n" id="kToday">0</div><div class="l">12-26 新增</div></div>
+  <div class="kpi bad"><div class="n" id="kAlert">0</div><div class="l">高热负面预警（热度≥70）</div></div>
+</div>
+
+<div class="grid">
+  <div class="card"><h2>每日声量趋势（按情绪）</h2>
+    <div class="trend-wrap"><canvas id="cvTrend" width="720" height="230"></canvas>
+      <div class="legend" id="trendLegend"></div></div>
+  </div>
+  <div class="card"><h2>渠道分布</h2><canvas id="cvSource" width="360" height="230"></canvas></div>
+</div>
+<div class="grid">
+  <div class="card"><h2>高热负面预警</h2><div id="alertBox"></div></div>
+  <div class="card"><h2>主题声量</h2><canvas id="cvTopic" width="360" height="230"></canvas></div>
+</div>
+<div class="card"><h2>明细（按热度降序）</h2><div id="tableBox"></div></div>
+<footer id="dataNote"></footer>
+
+<script>
+/* 数据已内联（单文件演示版）；与 02_输入素材/舆情数据.js 同一份数据 */
+window.PUBLIC_OPINION_DATA = [
+ {
+  "id": "OP0001",
+  "date": "2026-12-20",
+  "source": "微博",
+  "topic": "续航",
+  "sentiment": "负面",
+  "title": "续航｜微博降价争议，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的负面反馈，关键词「降价争议」，热度 97。",
+  "heat": 97,
+  "keywords": [
+   "续航",
+   "降价争议"
+  ]
+ },
+ {
+  "id": "OP0002",
+  "date": "2026-12-20",
+  "source": "微博",
+  "topic": "智驾",
+  "sentiment": "负面",
+  "title": "智驾｜微博冬季掉电，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的负面反馈，关键词「冬季掉电」，热度 83。",
+  "heat": 83,
+  "keywords": [
+   "智驾",
+   "冬季掉电"
+  ]
+ },
+ {
+  "id": "OP0003",
+  "date": "2026-12-20",
+  "source": "论坛",
+  "topic": "充电",
+  "sentiment": "中性",
+  "title": "充电｜论坛公布，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的中性反馈，关键词「公布」，热度 72。",
+  "heat": 72,
+  "keywords": [
+   "充电",
+   "公布"
+  ]
+ },
+ {
+  "id": "OP0004",
+  "date": "2026-12-20",
+  "source": "论坛",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜论坛发布，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「发布」，热度 62。",
+  "heat": 62,
+  "keywords": [
+   "智驾",
+   "发布"
+  ]
+ },
+ {
+  "id": "OP0005",
+  "date": "2026-12-20",
+  "source": "论坛",
+  "topic": "充电",
+  "sentiment": "正面",
+  "title": "充电｜论坛首批车主口碑，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的正面反馈，关键词「首批车主口碑」，热度 52。",
+  "heat": 52,
+  "keywords": [
+   "充电",
+   "首批车主口碑"
+  ]
+ },
+ {
+  "id": "OP0006",
+  "date": "2026-12-20",
+  "source": "论坛",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜论坛公布，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「公布」，热度 44。",
+  "heat": 44,
+  "keywords": [
+   "智驾",
+   "公布"
+  ]
+ },
+ {
+  "id": "OP0007",
+  "date": "2026-12-20",
+  "source": "短视频",
+  "topic": "价格",
+  "sentiment": "中性",
+  "title": "价格｜短视频试驾，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的中性反馈，关键词「试驾」，热度 39。",
+  "heat": 39,
+  "keywords": [
+   "价格",
+   "试驾"
+  ]
+ },
+ {
+  "id": "OP0008",
+  "date": "2026-12-20",
+  "source": "论坛",
+  "topic": "充电",
+  "sentiment": "负面",
+  "title": "充电｜论坛投诉，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的负面反馈，关键词「投诉」，热度 37。",
+  "heat": 37,
+  "keywords": [
+   "充电",
+   "投诉"
+  ]
+ },
+ {
+  "id": "OP0009",
+  "date": "2026-12-20",
+  "source": "短视频",
+  "topic": "售后",
+  "sentiment": "负面",
+  "title": "售后｜短视频无法充电，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的负面反馈，关键词「无法充电」，热度 35。",
+  "heat": 35,
+  "keywords": [
+   "售后",
+   "无法充电"
+  ]
+ },
+ {
+  "id": "OP0010",
+  "date": "2026-12-20",
+  "source": "微博",
+  "topic": "价格",
+  "sentiment": "中性",
+  "title": "价格｜微博公布，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的中性反馈，关键词「公布」，热度 31。",
+  "heat": 31,
+  "keywords": [
+   "价格",
+   "公布"
+  ]
+ },
+ {
+  "id": "OP0011",
+  "date": "2026-12-20",
+  "source": "微博",
+  "topic": "售后",
+  "sentiment": "中性",
+  "title": "售后｜微博发布，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的中性反馈，关键词「发布」，热度 31。",
+  "heat": 31,
+  "keywords": [
+   "售后",
+   "发布"
+  ]
+ },
+ {
+  "id": "OP0012",
+  "date": "2026-12-20",
+  "source": "短视频",
+  "topic": "价格",
+  "sentiment": "正面",
+  "title": "价格｜短视频好评，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的正面反馈，关键词「好评」，热度 29。",
+  "heat": 29,
+  "keywords": [
+   "价格",
+   "好评"
+  ]
+ },
+ {
+  "id": "OP0013",
+  "date": "2026-12-20",
+  "source": "新闻客户端",
+  "topic": "充电",
+  "sentiment": "正面",
+  "title": "充电｜新闻客户端真香，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的正面反馈，关键词「真香」，热度 25。",
+  "heat": 25,
+  "keywords": [
+   "充电",
+   "真香"
+  ]
+ },
+ {
+  "id": "OP0014",
+  "date": "2026-12-20",
+  "source": "论坛",
+  "topic": "充电",
+  "sentiment": "正面",
+  "title": "充电｜论坛真香，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的正面反馈，关键词「真香」，热度 24。",
+  "heat": 24,
+  "keywords": [
+   "充电",
+   "真香"
+  ]
+ },
+ {
+  "id": "OP0015",
+  "date": "2026-12-20",
+  "source": "新闻客户端",
+  "topic": "智驾",
+  "sentiment": "正面",
+  "title": "智驾｜新闻客户端推荐，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的正面反馈，关键词「推荐」，热度 21。",
+  "heat": 21,
+  "keywords": [
+   "智驾",
+   "推荐"
+  ]
+ },
+ {
+  "id": "OP0016",
+  "date": "2026-12-20",
+  "source": "短视频",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜短视频试驾，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「试驾」，热度 19。",
+  "heat": 19,
+  "keywords": [
+   "智驾",
+   "试驾"
+  ]
+ },
+ {
+  "id": "OP0017",
+  "date": "2026-12-20",
+  "source": "论坛",
+  "topic": "充电",
+  "sentiment": "中性",
+  "title": "充电｜论坛公布，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的中性反馈，关键词「公布」，热度 17。",
+  "heat": 17,
+  "keywords": [
+   "充电",
+   "公布"
+  ]
+ },
+ {
+  "id": "OP0018",
+  "date": "2026-12-21",
+  "source": "新闻客户端",
+  "topic": "价格",
+  "sentiment": "负面",
+  "title": "价格｜新闻客户端冬季掉电，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的负面反馈，关键词「冬季掉电」，热度 82。",
+  "heat": 82,
+  "keywords": [
+   "价格",
+   "冬季掉电"
+  ]
+ },
+ {
+  "id": "OP0019",
+  "date": "2026-12-21",
+  "source": "新闻客户端",
+  "topic": "价格",
+  "sentiment": "负面",
+  "title": "价格｜新闻客户端冬季掉电，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的负面反馈，关键词「冬季掉电」，热度 82。",
+  "heat": 82,
+  "keywords": [
+   "价格",
+   "冬季掉电"
+  ]
+ },
+ {
+  "id": "OP0020",
+  "date": "2026-12-21",
+  "source": "短视频",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜短视频试驾，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「试驾」，热度 77。",
+  "heat": 77,
+  "keywords": [
+   "智驾",
+   "试驾"
+  ]
+ },
+ {
+  "id": "OP0021",
+  "date": "2026-12-21",
+  "source": "短视频",
+  "topic": "售后",
+  "sentiment": "中性",
+  "title": "售后｜短视频交付，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的中性反馈，关键词「交付」，热度 75。",
+  "heat": 75,
+  "keywords": [
+   "售后",
+   "交付"
+  ]
+ },
+ {
+  "id": "OP0022",
+  "date": "2026-12-21",
+  "source": "微博",
+  "topic": "充电",
+  "sentiment": "负面",
+  "title": "充电｜微博冬季掉电，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的负面反馈，关键词「冬季掉电」，热度 64。",
+  "heat": 64,
+  "keywords": [
+   "充电",
+   "冬季掉电"
+  ]
+ },
+ {
+  "id": "OP0023",
+  "date": "2026-12-21",
+  "source": "论坛",
+  "topic": "智驾",
+  "sentiment": "负面",
+  "title": "智驾｜论坛冬季掉电，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的负面反馈，关键词「冬季掉电」，热度 53。",
+  "heat": 53,
+  "keywords": [
+   "智驾",
+   "冬季掉电"
+  ]
+ },
+ {
+  "id": "OP0024",
+  "date": "2026-12-21",
+  "source": "论坛",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜论坛交付，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「交付」，热度 50。",
+  "heat": 50,
+  "keywords": [
+   "智驾",
+   "交付"
+  ]
+ },
+ {
+  "id": "OP0025",
+  "date": "2026-12-21",
+  "source": "新闻客户端",
+  "topic": "充电",
+  "sentiment": "中性",
+  "title": "充电｜新闻客户端发布，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的中性反馈，关键词「发布」，热度 47。",
+  "heat": 47,
+  "keywords": [
+   "充电",
+   "发布"
+  ]
+ },
+ {
+  "id": "OP0026",
+  "date": "2026-12-21",
+  "source": "新闻客户端",
+  "topic": "续航",
+  "sentiment": "中性",
+  "title": "续航｜新闻客户端到店，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的中性反馈，关键词「到店」，热度 40。",
+  "heat": 40,
+  "keywords": [
+   "续航",
+   "到店"
+  ]
+ },
+ {
+  "id": "OP0027",
+  "date": "2026-12-21",
+  "source": "新闻客户端",
+  "topic": "智驾",
+  "sentiment": "正面",
+  "title": "智驾｜新闻客户端好评，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的正面反馈，关键词「好评」，热度 20。",
+  "heat": 20,
+  "keywords": [
+   "智驾",
+   "好评"
+  ]
+ },
+ {
+  "id": "OP0028",
+  "date": "2026-12-21",
+  "source": "论坛",
+  "topic": "价格",
+  "sentiment": "正面",
+  "title": "价格｜论坛超出预期，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的正面反馈，关键词「超出预期」，热度 17。",
+  "heat": 17,
+  "keywords": [
+   "价格",
+   "超出预期"
+  ]
+ },
+ {
+  "id": "OP0029",
+  "date": "2026-12-21",
+  "source": "论坛",
+  "topic": "充电",
+  "sentiment": "中性",
+  "title": "充电｜论坛交付，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的中性反馈，关键词「交付」，热度 12。",
+  "heat": 12,
+  "keywords": [
+   "充电",
+   "交付"
+  ]
+ },
+ {
+  "id": "OP0030",
+  "date": "2026-12-21",
+  "source": "短视频",
+  "topic": "续航",
+  "sentiment": "正面",
+  "title": "续航｜短视频真香，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的正面反馈，关键词「真香」，热度 10。",
+  "heat": 10,
+  "keywords": [
+   "续航",
+   "真香"
+  ]
+ },
+ {
+  "id": "OP0031",
+  "date": "2026-12-21",
+  "source": "微博",
+  "topic": "智驾",
+  "sentiment": "正面",
+  "title": "智驾｜微博推荐，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的正面反馈，关键词「推荐」，热度 9。",
+  "heat": 9,
+  "keywords": [
+   "智驾",
+   "推荐"
+  ]
+ },
+ {
+  "id": "OP0032",
+  "date": "2026-12-21",
+  "source": "新闻客户端",
+  "topic": "充电",
+  "sentiment": "中性",
+  "title": "充电｜新闻客户端到店，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的中性反馈，关键词「到店」，热度 5。",
+  "heat": 5,
+  "keywords": [
+   "充电",
+   "到店"
+  ]
+ },
+ {
+  "id": "OP0033",
+  "date": "2026-12-21",
+  "source": "短视频",
+  "topic": "价格",
+  "sentiment": "中性",
+  "title": "价格｜短视频到店，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的中性反馈，关键词「到店」，热度 5。",
+  "heat": 5,
+  "keywords": [
+   "价格",
+   "到店"
+  ]
+ },
+ {
+  "id": "OP0034",
+  "date": "2026-12-22",
+  "source": "论坛",
+  "topic": "充电",
+  "sentiment": "负面",
+  "title": "充电｜论坛无法充电，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的负面反馈，关键词「无法充电」，热度 90。",
+  "heat": 90,
+  "keywords": [
+   "充电",
+   "无法充电"
+  ]
+ },
+ {
+  "id": "OP0035",
+  "date": "2026-12-22",
+  "source": "微博",
+  "topic": "售后",
+  "sentiment": "负面",
+  "title": "售后｜微博无法充电，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的负面反馈，关键词「无法充电」，热度 87。",
+  "heat": 87,
+  "keywords": [
+   "售后",
+   "无法充电"
+  ]
+ },
+ {
+  "id": "OP0036",
+  "date": "2026-12-22",
+  "source": "新闻客户端",
+  "topic": "续航",
+  "sentiment": "中性",
+  "title": "续航｜新闻客户端公布，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的中性反馈，关键词「公布」，热度 79。",
+  "heat": 79,
+  "keywords": [
+   "续航",
+   "公布"
+  ]
+ },
+ {
+  "id": "OP0037",
+  "date": "2026-12-22",
+  "source": "新闻客户端",
+  "topic": "续航",
+  "sentiment": "正面",
+  "title": "续航｜新闻客户端超出预期，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的正面反馈，关键词「超出预期」，热度 65。",
+  "heat": 65,
+  "keywords": [
+   "续航",
+   "超出预期"
+  ]
+ },
+ {
+  "id": "OP0038",
+  "date": "2026-12-22",
+  "source": "论坛",
+  "topic": "价格",
+  "sentiment": "正面",
+  "title": "价格｜论坛省心，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的正面反馈，关键词「省心」，热度 58。",
+  "heat": 58,
+  "keywords": [
+   "价格",
+   "省心"
+  ]
+ },
+ {
+  "id": "OP0039",
+  "date": "2026-12-22",
+  "source": "新闻客户端",
+  "topic": "续航",
+  "sentiment": "负面",
+  "title": "续航｜新闻客户端异响，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的负面反馈，关键词「异响」，热度 55。",
+  "heat": 55,
+  "keywords": [
+   "续航",
+   "异响"
+  ]
+ },
+ {
+  "id": "OP0040",
+  "date": "2026-12-22",
+  "source": "短视频",
+  "topic": "续航",
+  "sentiment": "中性",
+  "title": "续航｜短视频升级，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的中性反馈，关键词「升级」，热度 53。",
+  "heat": 53,
+  "keywords": [
+   "续航",
+   "升级"
+  ]
+ },
+ {
+  "id": "OP0041",
+  "date": "2026-12-22",
+  "source": "短视频",
+  "topic": "续航",
+  "sentiment": "正面",
+  "title": "续航｜短视频超出预期，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的正面反馈，关键词「超出预期」，热度 50。",
+  "heat": 50,
+  "keywords": [
+   "续航",
+   "超出预期"
+  ]
+ },
+ {
+  "id": "OP0042",
+  "date": "2026-12-22",
+  "source": "新闻客户端",
+  "topic": "售后",
+  "sentiment": "中性",
+  "title": "售后｜新闻客户端升级，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的中性反馈，关键词「升级」，热度 46。",
+  "heat": 46,
+  "keywords": [
+   "售后",
+   "升级"
+  ]
+ },
+ {
+  "id": "OP0043",
+  "date": "2026-12-22",
+  "source": "短视频",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜短视频升级，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「升级」，热度 19。",
+  "heat": 19,
+  "keywords": [
+   "智驾",
+   "升级"
+  ]
+ },
+ {
+  "id": "OP0044",
+  "date": "2026-12-22",
+  "source": "新闻客户端",
+  "topic": "价格",
+  "sentiment": "正面",
+  "title": "价格｜新闻客户端好评，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的正面反馈，关键词「好评」，热度 14。",
+  "heat": 14,
+  "keywords": [
+   "价格",
+   "好评"
+  ]
+ },
+ {
+  "id": "OP0045",
+  "date": "2026-12-22",
+  "source": "论坛",
+  "topic": "续航",
+  "sentiment": "正面",
+  "title": "续航｜论坛真香，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的正面反馈，关键词「真香」，热度 9。",
+  "heat": 9,
+  "keywords": [
+   "续航",
+   "真香"
+  ]
+ },
+ {
+  "id": "OP0046",
+  "date": "2026-12-22",
+  "source": "短视频",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜短视频公布，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「公布」，热度 9。",
+  "heat": 9,
+  "keywords": [
+   "智驾",
+   "公布"
+  ]
+ },
+ {
+  "id": "OP0047",
+  "date": "2026-12-22",
+  "source": "短视频",
+  "topic": "价格",
+  "sentiment": "中性",
+  "title": "价格｜短视频交付，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的中性反馈，关键词「交付」，热度 7。",
+  "heat": 7,
+  "keywords": [
+   "价格",
+   "交付"
+  ]
+ },
+ {
+  "id": "OP0048",
+  "date": "2026-12-23",
+  "source": "新闻客户端",
+  "topic": "充电",
+  "sentiment": "正面",
+  "title": "充电｜新闻客户端超出预期，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的正面反馈，关键词「超出预期」，热度 90。",
+  "heat": 90,
+  "keywords": [
+   "充电",
+   "超出预期"
+  ]
+ },
+ {
+  "id": "OP0049",
+  "date": "2026-12-23",
+  "source": "短视频",
+  "topic": "续航",
+  "sentiment": "负面",
+  "title": "续航｜短视频冬季掉电，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的负面反馈，关键词「冬季掉电」，热度 81。",
+  "heat": 81,
+  "keywords": [
+   "续航",
+   "冬季掉电"
+  ]
+ },
+ {
+  "id": "OP0050",
+  "date": "2026-12-23",
+  "source": "论坛",
+  "topic": "售后",
+  "sentiment": "中性",
+  "title": "售后｜论坛到店，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的中性反馈，关键词「到店」，热度 79。",
+  "heat": 79,
+  "keywords": [
+   "售后",
+   "到店"
+  ]
+ },
+ {
+  "id": "OP0051",
+  "date": "2026-12-23",
+  "source": "微博",
+  "topic": "充电",
+  "sentiment": "负面",
+  "title": "充电｜微博延迟，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的负面反馈，关键词「延迟」，热度 78。",
+  "heat": 78,
+  "keywords": [
+   "充电",
+   "延迟"
+  ]
+ },
+ {
+  "id": "OP0052",
+  "date": "2026-12-23",
+  "source": "短视频",
+  "topic": "智驾",
+  "sentiment": "正面",
+  "title": "智驾｜短视频首批车主口碑，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的正面反馈，关键词「首批车主口碑」，热度 75。",
+  "heat": 75,
+  "keywords": [
+   "智驾",
+   "首批车主口碑"
+  ]
+ },
+ {
+  "id": "OP0053",
+  "date": "2026-12-23",
+  "source": "微博",
+  "topic": "续航",
+  "sentiment": "正面",
+  "title": "续航｜微博推荐，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的正面反馈，关键词「推荐」，热度 45。",
+  "heat": 45,
+  "keywords": [
+   "续航",
+   "推荐"
+  ]
+ },
+ {
+  "id": "OP0054",
+  "date": "2026-12-23",
+  "source": "论坛",
+  "topic": "充电",
+  "sentiment": "负面",
+  "title": "充电｜论坛售后推诿，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的负面反馈，关键词「售后推诿」，热度 38。",
+  "heat": 38,
+  "keywords": [
+   "充电",
+   "售后推诿"
+  ]
+ },
+ {
+  "id": "OP0055",
+  "date": "2026-12-23",
+  "source": "短视频",
+  "topic": "续航",
+  "sentiment": "正面",
+  "title": "续航｜短视频好评，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的正面反馈，关键词「好评」，热度 21。",
+  "heat": 21,
+  "keywords": [
+   "续航",
+   "好评"
+  ]
+ },
+ {
+  "id": "OP0056",
+  "date": "2026-12-23",
+  "source": "新闻客户端",
+  "topic": "售后",
+  "sentiment": "正面",
+  "title": "售后｜新闻客户端真香，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的正面反馈，关键词「真香」，热度 13。",
+  "heat": 13,
+  "keywords": [
+   "售后",
+   "真香"
+  ]
+ },
+ {
+  "id": "OP0057",
+  "date": "2026-12-23",
+  "source": "新闻客户端",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜新闻客户端OTA 推送，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「OTA 推送」，热度 11。",
+  "heat": 11,
+  "keywords": [
+   "智驾",
+   "OTA 推送"
+  ]
+ },
+ {
+  "id": "OP0058",
+  "date": "2026-12-23",
+  "source": "新闻客户端",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜新闻客户端到店，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「到店」，热度 8。",
+  "heat": 8,
+  "keywords": [
+   "智驾",
+   "到店"
+  ]
+ },
+ {
+  "id": "OP0059",
+  "date": "2026-12-23",
+  "source": "短视频",
+  "topic": "续航",
+  "sentiment": "中性",
+  "title": "续航｜短视频升级，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的中性反馈，关键词「升级」，热度 7。",
+  "heat": 7,
+  "keywords": [
+   "续航",
+   "升级"
+  ]
+ },
+ {
+  "id": "OP0060",
+  "date": "2026-12-24",
+  "source": "新闻客户端",
+  "topic": "售后",
+  "sentiment": "负面",
+  "title": "售后｜新闻客户端降价争议，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的负面反馈，关键词「降价争议」，热度 88。",
+  "heat": 88,
+  "keywords": [
+   "售后",
+   "降价争议"
+  ]
+ },
+ {
+  "id": "OP0061",
+  "date": "2026-12-24",
+  "source": "新闻客户端",
+  "topic": "售后",
+  "sentiment": "负面",
+  "title": "售后｜新闻客户端降价争议，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的负面反馈，关键词「降价争议」，热度 72。",
+  "heat": 72,
+  "keywords": [
+   "售后",
+   "降价争议"
+  ]
+ },
+ {
+  "id": "OP0062",
+  "date": "2026-12-24",
+  "source": "微博",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜微博交付，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「交付」，热度 62。",
+  "heat": 62,
+  "keywords": [
+   "智驾",
+   "交付"
+  ]
+ },
+ {
+  "id": "OP0063",
+  "date": "2026-12-24",
+  "source": "新闻客户端",
+  "topic": "价格",
+  "sentiment": "中性",
+  "title": "价格｜新闻客户端公布，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的中性反馈，关键词「公布」，热度 62。",
+  "heat": 62,
+  "keywords": [
+   "价格",
+   "公布"
+  ]
+ },
+ {
+  "id": "OP0064",
+  "date": "2026-12-24",
+  "source": "短视频",
+  "topic": "售后",
+  "sentiment": "中性",
+  "title": "售后｜短视频交付，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的中性反馈，关键词「交付」，热度 59。",
+  "heat": 59,
+  "keywords": [
+   "售后",
+   "交付"
+  ]
+ },
+ {
+  "id": "OP0065",
+  "date": "2026-12-24",
+  "source": "论坛",
+  "topic": "价格",
+  "sentiment": "负面",
+  "title": "价格｜论坛降价争议，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的负面反馈，关键词「降价争议」，热度 53。",
+  "heat": 53,
+  "keywords": [
+   "价格",
+   "降价争议"
+  ]
+ },
+ {
+  "id": "OP0066",
+  "date": "2026-12-24",
+  "source": "微博",
+  "topic": "智驾",
+  "sentiment": "正面",
+  "title": "智驾｜微博推荐，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的正面反馈，关键词「推荐」，热度 45。",
+  "heat": 45,
+  "keywords": [
+   "智驾",
+   "推荐"
+  ]
+ },
+ {
+  "id": "OP0067",
+  "date": "2026-12-24",
+  "source": "论坛",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜论坛公布，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「公布」，热度 44。",
+  "heat": 44,
+  "keywords": [
+   "智驾",
+   "公布"
+  ]
+ },
+ {
+  "id": "OP0068",
+  "date": "2026-12-24",
+  "source": "微博",
+  "topic": "价格",
+  "sentiment": "中性",
+  "title": "价格｜微博OTA 推送，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的中性反馈，关键词「OTA 推送」，热度 41。",
+  "heat": 41,
+  "keywords": [
+   "价格",
+   "OTA 推送"
+  ]
+ },
+ {
+  "id": "OP0069",
+  "date": "2026-12-24",
+  "source": "新闻客户端",
+  "topic": "智驾",
+  "sentiment": "负面",
+  "title": "智驾｜新闻客户端延迟，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的负面反馈，关键词「延迟」，热度 33。",
+  "heat": 33,
+  "keywords": [
+   "智驾",
+   "延迟"
+  ]
+ },
+ {
+  "id": "OP0070",
+  "date": "2026-12-24",
+  "source": "短视频",
+  "topic": "充电",
+  "sentiment": "负面",
+  "title": "充电｜短视频降价争议，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的负面反馈，关键词「降价争议」，热度 25。",
+  "heat": 25,
+  "keywords": [
+   "充电",
+   "降价争议"
+  ]
+ },
+ {
+  "id": "OP0071",
+  "date": "2026-12-24",
+  "source": "新闻客户端",
+  "topic": "充电",
+  "sentiment": "负面",
+  "title": "充电｜新闻客户端售后推诿，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的负面反馈，关键词「售后推诿」，热度 20。",
+  "heat": 20,
+  "keywords": [
+   "充电",
+   "售后推诿"
+  ]
+ },
+ {
+  "id": "OP0072",
+  "date": "2026-12-24",
+  "source": "微博",
+  "topic": "售后",
+  "sentiment": "正面",
+  "title": "售后｜微博好评，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的正面反馈，关键词「好评」，热度 20。",
+  "heat": 20,
+  "keywords": [
+   "售后",
+   "好评"
+  ]
+ },
+ {
+  "id": "OP0073",
+  "date": "2026-12-24",
+  "source": "论坛",
+  "topic": "售后",
+  "sentiment": "中性",
+  "title": "售后｜论坛公布，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的中性反馈，关键词「公布」，热度 12。",
+  "heat": 12,
+  "keywords": [
+   "售后",
+   "公布"
+  ]
+ },
+ {
+  "id": "OP0074",
+  "date": "2026-12-25",
+  "source": "短视频",
+  "topic": "充电",
+  "sentiment": "负面",
+  "title": "充电｜短视频投诉，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的负面反馈，关键词「投诉」，热度 89。",
+  "heat": 89,
+  "keywords": [
+   "充电",
+   "投诉"
+  ]
+ },
+ {
+  "id": "OP0075",
+  "date": "2026-12-25",
+  "source": "短视频",
+  "topic": "价格",
+  "sentiment": "正面",
+  "title": "价格｜短视频真香，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的正面反馈，关键词「真香」，热度 82。",
+  "heat": 82,
+  "keywords": [
+   "价格",
+   "真香"
+  ]
+ },
+ {
+  "id": "OP0076",
+  "date": "2026-12-25",
+  "source": "微博",
+  "topic": "智驾",
+  "sentiment": "负面",
+  "title": "智驾｜微博异响，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的负面反馈，关键词「异响」，热度 79。",
+  "heat": 79,
+  "keywords": [
+   "智驾",
+   "异响"
+  ]
+ },
+ {
+  "id": "OP0077",
+  "date": "2026-12-25",
+  "source": "论坛",
+  "topic": "售后",
+  "sentiment": "中性",
+  "title": "售后｜论坛OTA 推送，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的中性反馈，关键词「OTA 推送」，热度 63。",
+  "heat": 63,
+  "keywords": [
+   "售后",
+   "OTA 推送"
+  ]
+ },
+ {
+  "id": "OP0078",
+  "date": "2026-12-25",
+  "source": "短视频",
+  "topic": "售后",
+  "sentiment": "正面",
+  "title": "售后｜短视频好评，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的正面反馈，关键词「好评」，热度 54。",
+  "heat": 54,
+  "keywords": [
+   "售后",
+   "好评"
+  ]
+ },
+ {
+  "id": "OP0079",
+  "date": "2026-12-25",
+  "source": "新闻客户端",
+  "topic": "售后",
+  "sentiment": "正面",
+  "title": "售后｜新闻客户端超出预期，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的正面反馈，关键词「超出预期」，热度 49。",
+  "heat": 49,
+  "keywords": [
+   "售后",
+   "超出预期"
+  ]
+ },
+ {
+  "id": "OP0080",
+  "date": "2026-12-25",
+  "source": "短视频",
+  "topic": "续航",
+  "sentiment": "负面",
+  "title": "续航｜短视频投诉，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的负面反馈，关键词「投诉」，热度 48。",
+  "heat": 48,
+  "keywords": [
+   "续航",
+   "投诉"
+  ]
+ },
+ {
+  "id": "OP0081",
+  "date": "2026-12-25",
+  "source": "微博",
+  "topic": "续航",
+  "sentiment": "正面",
+  "title": "续航｜微博好评，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的正面反馈，关键词「好评」，热度 42。",
+  "heat": 42,
+  "keywords": [
+   "续航",
+   "好评"
+  ]
+ },
+ {
+  "id": "OP0082",
+  "date": "2026-12-25",
+  "source": "新闻客户端",
+  "topic": "充电",
+  "sentiment": "负面",
+  "title": "充电｜新闻客户端投诉，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的负面反馈，关键词「投诉」，热度 41。",
+  "heat": 41,
+  "keywords": [
+   "充电",
+   "投诉"
+  ]
+ },
+ {
+  "id": "OP0083",
+  "date": "2026-12-25",
+  "source": "新闻客户端",
+  "topic": "续航",
+  "sentiment": "负面",
+  "title": "续航｜新闻客户端投诉，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的负面反馈，关键词「投诉」，热度 40。",
+  "heat": 40,
+  "keywords": [
+   "续航",
+   "投诉"
+  ]
+ },
+ {
+  "id": "OP0084",
+  "date": "2026-12-25",
+  "source": "新闻客户端",
+  "topic": "续航",
+  "sentiment": "中性",
+  "title": "续航｜新闻客户端发布，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的中性反馈，关键词「发布」，热度 34。",
+  "heat": 34,
+  "keywords": [
+   "续航",
+   "发布"
+  ]
+ },
+ {
+  "id": "OP0085",
+  "date": "2026-12-25",
+  "source": "短视频",
+  "topic": "售后",
+  "sentiment": "中性",
+  "title": "售后｜短视频交付，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的中性反馈，关键词「交付」，热度 30。",
+  "heat": 30,
+  "keywords": [
+   "售后",
+   "交付"
+  ]
+ },
+ {
+  "id": "OP0086",
+  "date": "2026-12-25",
+  "source": "新闻客户端",
+  "topic": "充电",
+  "sentiment": "负面",
+  "title": "充电｜新闻客户端冬季掉电，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的负面反馈，关键词「冬季掉电」，热度 29。",
+  "heat": 29,
+  "keywords": [
+   "充电",
+   "冬季掉电"
+  ]
+ },
+ {
+  "id": "OP0087",
+  "date": "2026-12-25",
+  "source": "论坛",
+  "topic": "售后",
+  "sentiment": "正面",
+  "title": "售后｜论坛好评，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的正面反馈，关键词「好评」，热度 11。",
+  "heat": 11,
+  "keywords": [
+   "售后",
+   "好评"
+  ]
+ },
+ {
+  "id": "OP0088",
+  "date": "2026-12-25",
+  "source": "短视频",
+  "topic": "充电",
+  "sentiment": "中性",
+  "title": "充电｜短视频升级，引发充电讨论",
+  "summary": "合成示例：用户关于「充电」的中性反馈，关键词「升级」，热度 10。",
+  "heat": 10,
+  "keywords": [
+   "充电",
+   "升级"
+  ]
+ },
+ {
+  "id": "OP0089",
+  "date": "2026-12-26",
+  "source": "新闻客户端",
+  "topic": "售后",
+  "sentiment": "负面",
+  "title": "售后｜新闻客户端降价争议，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的负面反馈，关键词「降价争议」，热度 86。",
+  "heat": 86,
+  "keywords": [
+   "售后",
+   "降价争议"
+  ]
+ },
+ {
+  "id": "OP0090",
+  "date": "2026-12-26",
+  "source": "短视频",
+  "topic": "续航",
+  "sentiment": "中性",
+  "title": "续航｜短视频试驾，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的中性反馈，关键词「试驾」，热度 79。",
+  "heat": 79,
+  "keywords": [
+   "续航",
+   "试驾"
+  ]
+ },
+ {
+  "id": "OP0091",
+  "date": "2026-12-26",
+  "source": "微博",
+  "topic": "售后",
+  "sentiment": "负面",
+  "title": "售后｜微博冬季掉电，引发售后讨论",
+  "summary": "合成示例：用户关于「售后」的负面反馈，关键词「冬季掉电」，热度 75。",
+  "heat": 75,
+  "keywords": [
+   "售后",
+   "冬季掉电"
+  ]
+ },
+ {
+  "id": "OP0092",
+  "date": "2026-12-26",
+  "source": "短视频",
+  "topic": "价格",
+  "sentiment": "负面",
+  "title": "价格｜短视频冬季掉电，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的负面反馈，关键词「冬季掉电」，热度 57。",
+  "heat": 57,
+  "keywords": [
+   "价格",
+   "冬季掉电"
+  ]
+ },
+ {
+  "id": "OP0093",
+  "date": "2026-12-26",
+  "source": "新闻客户端",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜新闻客户端交付，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「交付」，热度 48。",
+  "heat": 48,
+  "keywords": [
+   "智驾",
+   "交付"
+  ]
+ },
+ {
+  "id": "OP0094",
+  "date": "2026-12-26",
+  "source": "新闻客户端",
+  "topic": "价格",
+  "sentiment": "中性",
+  "title": "价格｜新闻客户端试驾，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的中性反馈，关键词「试驾」，热度 44。",
+  "heat": 44,
+  "keywords": [
+   "价格",
+   "试驾"
+  ]
+ },
+ {
+  "id": "OP0095",
+  "date": "2026-12-26",
+  "source": "新闻客户端",
+  "topic": "续航",
+  "sentiment": "正面",
+  "title": "续航｜新闻客户端推荐，引发续航讨论",
+  "summary": "合成示例：用户关于「续航」的正面反馈，关键词「推荐」，热度 42。",
+  "heat": 42,
+  "keywords": [
+   "续航",
+   "推荐"
+  ]
+ },
+ {
+  "id": "OP0096",
+  "date": "2026-12-26",
+  "source": "短视频",
+  "topic": "价格",
+  "sentiment": "负面",
+  "title": "价格｜短视频冬季掉电，引发价格讨论",
+  "summary": "合成示例：用户关于「价格」的负面反馈，关键词「冬季掉电」，热度 40。",
+  "heat": 40,
+  "keywords": [
+   "价格",
+   "冬季掉电"
+  ]
+ },
+ {
+  "id": "OP0097",
+  "date": "2026-12-26",
+  "source": "微博",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜微博公布，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「公布」，热度 31。",
+  "heat": 31,
+  "keywords": [
+   "智驾",
+   "公布"
+  ]
+ },
+ {
+  "id": "OP0098",
+  "date": "2026-12-26",
+  "source": "论坛",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜论坛试驾，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「试驾」，热度 25。",
+  "heat": 25,
+  "keywords": [
+   "智驾",
+   "试驾"
+  ]
+ },
+ {
+  "id": "OP0099",
+  "date": "2026-12-26",
+  "source": "微博",
+  "topic": "智驾",
+  "sentiment": "正面",
+  "title": "智驾｜微博超出预期，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的正面反馈，关键词「超出预期」，热度 11。",
+  "heat": 11,
+  "keywords": [
+   "智驾",
+   "超出预期"
+  ]
+ },
+ {
+  "id": "OP0100",
+  "date": "2026-12-26",
+  "source": "新闻客户端",
+  "topic": "智驾",
+  "sentiment": "中性",
+  "title": "智驾｜新闻客户端交付，引发智驾讨论",
+  "summary": "合成示例：用户关于「智驾」的中性反馈，关键词「交付」，热度 6。",
+  "heat": 6,
+  "keywords": [
+   "智驾",
+   "交付"
+  ]
+ }
+];
+
+</script>
+<script>
+(function(){
+  var DATA = window.PUBLIC_OPINION_DATA || [];
+  var COLOR = {negative:'#d92d20', neutral:'#98a2b3', positive:'#12b76a'};
+  var NAME = {negative:'负面', neutral:'中性', positive:'正面'};
+  var SRC_NAMES = ['微博','新闻客户端','短视频','论坛'];
+  var TOPICS = ['续航','智驾','充电','价格','售后'];
+  var ALERT_HEAT = 70, ALERT_TOP = 6, DETAIL_TOP = 40;
+  var MAX_DATE = '2026-12-26';
+  document.getElementById('totalN').textContent = DATA.length;
+
+  // R10 图例（固定中文色名）
+  document.getElementById('trendLegend').innerHTML = ['negative','neutral','positive'].map(function(k){
+    return '<span><i style="background:'+COLOR[k]+'"></i>'+NAME[k]+'</span>';
+  }).join('');
+  // R12 数据口径
+  document.getElementById('dataNote').textContent = '数据口径：本页数据由固定随机种子合成的 7 天舆情明细（2026-12-20 至 2026-12-26，共 '
+    + DATA.length + ' 条），非真实舆情；预警阈值＝情绪为负面且热度≥' + ALERT_HEAT + '；明细最多展示 ' + DETAIL_TOP + ' 条。';
+
+  var srcSel = document.getElementById('fSource');
+  SRC_NAMES.forEach(function(s){var o=document.createElement('option');o.value=s;o.textContent=s;srcSel.appendChild(o);});
+
+  function rangeOf(v){
+    if(v==='1') return ['2026-12-26','2026-12-26'];
+    if(v==='3') return ['2026-12-24','2026-12-26'];
+    return ['2026-12-20','2026-12-26'];
+  }
+  function filtered(){
+    var rg=rangeOf(document.getElementById('fRange').value);
+    var src=srcSel.value, senti=document.getElementById('fSenti').value;
+    var kw=(document.getElementById('fKw').value||'').trim();
+    return DATA.filter(function(d){
+      if(d.date<rg[0]||d.date>rg[1]) return false;
+      if(src && d.source!==src) return false;
+      if(senti && d.sentiment!==senti) return false;
+      if(kw && (d.title+' '+d.summary+' '+(d.keywords||[]).join(' ')).indexOf(kw)<0) return false;
+      return true;
+    });
+  }
+
+  function axis(ctx,W,H,pad,max){
+    ctx.strokeStyle='#e4e7ec'; ctx.fillStyle='#667085'; ctx.font='11px sans-serif'; ctx.lineWidth=1; ctx.textAlign='left';
+    var plotW=W-pad.l-pad.r, plotH=H-pad.t-pad.b;
+    for(var g=0; g<=4; g++){
+      var y=pad.t+plotH*(1-g/4);
+      ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke();
+      ctx.fillText(String(Math.round(max*g/4)), 6, y+4);
+    }
+    return {plotW:plotW, plotH:plotH};
+  }
+  function drawTrend(rows){
+    var cv=document.getElementById('cvTrend'), ctx=cv.getContext('2d'), W=cv.width, H=cv.height;
+    var pad={l:36,r:12,t:14,b:26};
+    ctx.clearRect(0,0,W,H);
+    var days=[]; for(var i=20;i<=26;i++) days.push('2026-12-'+i);
+    var series={}; days.forEach(function(d){series[d]={positive:0,neutral:0,negative:0};});
+    rows.forEach(function(r){ var k=r.sentiment==='负面'?'negative':(r.sentiment==='正面'?'positive':'neutral'); if(series[r.date]) series[r.date][k]++; });
+    var max=1; days.forEach(function(d){var s=series[d]; max=Math.max(max,s.positive+s.neutral+s.negative);});
+    var g=axis(ctx,W,H,pad,max), step=g.plotW/(days.length-1), bw=Math.min(34, step*0.55);
+    days.forEach(function(d,idx){
+      var x=pad.l+step*idx, base=pad.t+g.plotH, s=series[d], acc=0;
+      ['positive','neutral','negative'].forEach(function(k){
+        var h=g.plotH*(s[k]/max), y=base-acc-h;
+        ctx.fillStyle=COLOR[k]; ctx.fillRect(x-bw/2, y, bw, h); acc+=h;
+      });
+      ctx.fillStyle='#667085'; ctx.fillText(d.slice(5), x-12, H-8);
+    });
+  }
+  function drawBars(id, labels, values, color){
+    var cv=document.getElementById(id), ctx=cv.getContext('2d'), W=cv.width, H=cv.height;
+    var pad={l:40,r:12,t:10,b:26};
+    ctx.clearRect(0,0,W,H);
+    var max=Math.max.apply(null,[1].concat(values));
+    var g=axis(ctx,W,H,pad,max), bw=Math.max(12, Math.min(34, g.plotW/labels.length*0.55));
+    labels.forEach(function(lb,i){
+      var x=pad.l+g.plotW*(i+0.5)/labels.length, h=g.plotH*(values[i]/max);
+      ctx.fillStyle=color; ctx.fillRect(x-bw/2, pad.t+g.plotH-h, bw, h);
+      ctx.fillStyle='#475467'; ctx.textAlign='center'; ctx.fillText(String(values[i]), x, pad.t+g.plotH-h-4); ctx.fillText(lb, x, H-8); ctx.textAlign='left';
+    });
+  }
+
+  // R11 热度量级角标
+  function heatCell(h){
+    if(h>=90) return '<td>'+h+'<span class="flag">爆</span></td>';
+    if(h>=70) return '<td>'+h+'<span class="flag mid">高</span></td>';
+    return '<td>'+h+'</td>';
+  }
+  function sentiPill(s){var cls=s==='负面'?'neg':(s==='正面'?'pos':'neu');return '<span class="pill '+cls+'">'+s+'</span>';}
+
+  function render(){
+    var rows=filtered();
+    var neg=rows.filter(function(d){return d.sentiment==='负面';});
+    var today=rows.filter(function(d){return d.date===MAX_DATE;});
+    var alerts=neg.filter(function(d){return d.heat>=ALERT_HEAT;});
+    document.getElementById('kTotal').textContent=rows.length;
+    document.getElementById('kNeg').textContent=neg.length + (rows.length? '（'+Math.round(neg.length/rows.length*100)+'%）':'（0%）');
+    document.getElementById('kToday').textContent=today.length;
+    document.getElementById('kAlert').textContent=alerts.length;
+
+    drawTrend(rows);
+    drawBars('cvSource', SRC_NAMES.map(function(s){return s.slice(0,2);}), SRC_NAMES.map(function(s){return rows.filter(function(r){return r.source===s;}).length;}), '#2f6feb');
+    drawBars('cvTopic', TOPICS, TOPICS.map(function(s){return rows.filter(function(r){return r.topic===s;}).length;}), '#7a5af8');
+
+    var ab=document.getElementById('alertBox');
+    var sortedAlerts=alerts.slice().sort(function(a,b){return b.heat-a.heat;});
+    ab.innerHTML = sortedAlerts.length
+      ? '<table class="alert"><thead><tr><th>日期</th><th>渠道</th><th>标题</th><th>热度</th></tr></thead><tbody>'+
+        sortedAlerts.slice(0,ALERT_TOP).map(function(d){return '<tr data-heat="'+d.heat+'" data-id="'+d.id+'"><td>'+d.date.slice(5)+'</td><td>'+d.source+'</td><td>'+d.title+'</td>'+heatCell(d.heat)+'</tr>';}).join('')+'</tbody></table>'
+      : '<div class="empty" id="alertEmpty">当前筛选下无高热负面预警</div>';
+
+    var tb=document.getElementById('tableBox');
+    if(!rows.length){tb.innerHTML='<div class="empty" id="detailEmpty">无匹配数据，请调整筛选条件</div>';return;}
+    var sorted=rows.slice().sort(function(a,b){return b.heat-a.heat;});
+    tb.innerHTML='<table><thead><tr><th>ID</th><th>日期</th><th>渠道</th><th>主题</th><th>情绪</th><th>标题 / 摘要</th><th>热度</th></tr></thead><tbody>'+
+      sorted.slice(0,DETAIL_TOP).map(function(d){
+        return '<tr data-heat="'+d.heat+'" data-id="'+d.id+'" data-senti="'+d.sentiment+'"><td>'+d.id+'</td><td>'+d.date.slice(5)+'</td><td>'+d.source+'</td><td>'+d.topic+'</td>'+
+          '<td>'+sentiPill(d.sentiment)+'</td>'+
+          '<td><b>'+d.title+'</b><br><span style="color:#667085">'+d.summary+'</span></td>'+heatCell(d.heat)+'</tr>';
+      }).join('')+'</tbody></table>';
+  }
+  ['fRange','fSource','fSenti','fKw'].forEach(function(id){
+    document.getElementById(id).addEventListener('input',render);
+    document.getElementById(id).addEventListener('change',render);
+  });
+  render();
+})();
+</script>
+</body>
+</html>

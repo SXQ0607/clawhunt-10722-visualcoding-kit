@@ -2,7 +2,7 @@
  "package": "舆情监测看板 · Visual Coding 题包（数据看板·专家）",
  "version": "1.0.0",
  "hash": "sha256",
- "file_count": 16,
+ "file_count": 18,
  "files": {
   "01_原始需求.md": {
    "sha256": "efed032f3c3aa675baa900364eaaa95fb475598ef4c87c3ac4ed24b886c67941",
@@ -25,16 +25,16 @@
    "bytes": 12186
   },
   "03_参考成品/README.md": {
-   "sha256": "86bd276febe39924badc6342cb68ec5bf765ab9ea4b425d837c19df2b1356c72",
-   "bytes": 2356
+   "sha256": "4b76fbe048378de26d387c5db5562de7de8b86f25122c927115066afb15f651a",
+   "bytes": 2560
   },
   "04_验收rubric.md": {
    "sha256": "be64180f235b349989954fd811950b287700e57bf637a887a243c094002d7aa3",
    "bytes": 2145
   },
   "README.md": {
-   "sha256": "758d9eb77088f628dffdb3dd09d02e3e960b9bc2d36299c0197912c99676278a",
-   "bytes": 1531
+   "sha256": "f37c4d1a28ea62984e957d9d006ee6c43e4a884da71900af52fe3c10eeb772e4",
+   "bytes": 2123
   },
   "SOURCES.md": {
    "sha256": "4daeb0f3df9ce5de3b47e54c87ed1506ce696142afd8aa76ceff36eaa9d81942",
@@ -45,12 +45,20 @@
    "bytes": 1511
   },
   "VERIFICATION.md": {
-   "sha256": "cf8dd2e29323ce6b3a4351480ea2307e170f144eb598fa9f360e62531b72ae9b",
+   "sha256": "be488edf623e41912052971aa82676904146a1ed87a7a588a635221b2077e81e",
    "bytes": 3615
   },
   "verify.py": {
-   "sha256": "74bf698fcbc81653d994e9b0bd2c3e81e692de1fb897f0242e13da3bd83b3e2c",
-   "bytes": 19435
+   "sha256": "4fa53ee18a4cb71a4e9647bb08ce903140e4d59aad696420be550382bdd8ad61",
+   "bytes": 19470
+  },
+  "demo.html": {
+   "sha256": "e0c0431d6ffb8ca383e26e4183bec135ecf37bcdda54ad2b53163fd092a6a1c1",
+   "bytes": 47918
+  },
+  "index.html": {
+   "sha256": "389974da617de4e69be1f3914fedc7c86758bd229b83462c4e09d3296e063e39",
+   "bytes": 949
   },
   "evidence/01_initial.png": {
    "sha256": "acff9f1053d11866bf5daadff32a753d2325c09146b93177280b9a5af1e71337",
@@ -65,7 +73,7 @@
    "bytes": 43437
   },
   "evidence/_browser_run.json": {
-   "sha256": "0b7d276ba1c2fdd8d7df0ea7e932464bc9b7f7ea2e8a74b63a8643ed7878fa33",
+   "sha256": "d293c69b75a841c936bf5954d0b6c572a821a02fe5b0b8325f8d4e429299e5a6",
    "bytes": 2559
   }
  }
