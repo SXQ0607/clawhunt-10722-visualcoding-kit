@@ -1,5 +1,5 @@
 {
- "at": "2026-12-28 03:23:44",
+ "at": "2026-12-28 03:29:19",
  "viewport": "1280x800",
  "checks": [
   {
@@ -22,22 +22,52 @@
   },
   {
    "id": "V3",
-   "title": "3 张图均绘制、趋势图有中文图例",
+   "title": "3 张图均绘制、柱形不超出绘图区、趋势图有中文图例",
    "pass": true,
-   "detail": [
-    {
-     "id": "cvTrend",
-     "nonzero": 42862
-    },
-    {
-     "id": "cvSource",
-     "nonzero": 24264
-    },
-    {
-     "id": "cvTopic",
-     "nonzero": 29968
-    }
-   ]
+   "detail": {
+    "ink": [
+     {
+      "id": "cvTrend",
+      "nonzero": 43404
+     },
+     {
+      "id": "cvSource",
+      "nonzero": 24264
+     },
+     {
+      "id": "cvTopic",
+      "nonzero": 29968
+     }
+    ],
+    "bar_bounds": [
+     {
+      "id": "cvTrend",
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "inside": 37434
+     },
+     {
+      "id": "cvSource",
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "inside": 19965
+     },
+     {
+      "id": "cvTopic",
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "inside": 25387
+     }
+    ],
+    "legend": [
+     "负面",
+     "中性",
+     "正面"
+    ]
+   }
   },
   {
    "id": "Q1",

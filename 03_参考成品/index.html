@@ -141,9 +141,10 @@ footer{color:var(--muted);font-size:12px;margin-top:16px;border-top:1px solid va
     var series={}; days.forEach(function(d){series[d]={positive:0,neutral:0,negative:0};});
     rows.forEach(function(r){ var k=r.sentiment==='负面'?'negative':(r.sentiment==='正面'?'positive':'neutral'); if(series[r.date]) series[r.date][k]++; });
     var max=1; days.forEach(function(d){var s=series[d]; max=Math.max(max,s.positive+s.neutral+s.negative);});
-    var g=axis(ctx,W,H,pad,max), step=g.plotW/(days.length-1), bw=Math.min(34, step*0.55);
+    // 7 天等宽分格：柱心落在每格正中，保证首末柱不压出绘图区（R10/V3）
+    var g=axis(ctx,W,H,pad,max), step=g.plotW/days.length, bw=Math.min(34, step*0.55);
     days.forEach(function(d,idx){
-      var x=pad.l+step*idx, base=pad.t+g.plotH, s=series[d], acc=0;
+      var x=pad.l+step*(idx+0.5), base=pad.t+g.plotH, s=series[d], acc=0;
       ['positive','neutral','negative'].forEach(function(k){
         var h=g.plotH*(s[k]/max), y=base-acc-h;
         ctx.fillStyle=COLOR[k]; ctx.fillRect(x-bw/2, y, bw, h); acc+=h;

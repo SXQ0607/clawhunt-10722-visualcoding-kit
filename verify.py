@@ -218,7 +218,21 @@ def run_browser():
         pos = next((x for x in s0["pills"] if x["text"] == "正面"), None)
         neu = next((x for x in s0["pills"] if x["text"] == "中性"), None)
         chk("V2", "情绪色固定映射且表格有文字标签", neg and pos and neu and neg["color"] == "rgb(217, 45, 32)" and pos["color"] == "rgb(6, 118, 71)" and neu["color"] == "rgb(71, 84, 103)", {"neg": neg and neg["color"], "pos": pos and pos["color"]})
-        chk("V3", "3 张图均绘制、趋势图有中文图例", len(s0["canvasInk"]) == 3 and all(c["nonzero"] > 2000 for c in s0["canvasInk"]) and "".join(s0["legend"]) == "负面中性正面", s0["canvasInk"])
+        bar_bounds = pg.evaluate("""() => {
+          const charts = [
+            {id:'cvTrend', pad:{l:36,r:12,t:14,b:26}, cols:[[217,45,32],[18,183,106],[152,162,179]]},
+            {id:'cvSource', pad:{l:40,r:12,t:10,b:26}, cols:[[47,111,235]]},
+            {id:'cvTopic', pad:{l:40,r:12,t:10,b:26}, cols:[[122,90,248]]}
+          ];
+          return charts.map(c => {
+            const cv = document.getElementById(c.id), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+            const cnt = (x,y,w,h) => { const d = ctx.getImageData(x,y,w,h).data; let n=0; for(let i=0;i<d.length;i+=4){ if(d[i+3]!==255) continue; for(const f of c.cols){ if(d[i]===f[0]&&d[i+1]===f[1]&&d[i+2]===f[2]){ n++; break; } } } return n; };
+            const pt = c.pad.t, pb = H - c.pad.b;
+            return { id: c.id, left: cnt(0, pt, c.pad.l, pb - pt), right: cnt(W - c.pad.r, pt, c.pad.r, pb - pt), top: cnt(0, 0, W, pt), inside: cnt(c.pad.l, pt, W - c.pad.l - c.pad.r, pb - pt) };
+          });
+        }""")
+        bounds_ok = all(b["left"] == 0 and b["right"] == 0 and b["top"] == 0 and b["inside"] > 0 for b in bar_bounds)
+        chk("V3", "3 张图均绘制、柱形不超出绘图区、趋势图有中文图例", len(s0["canvasInk"]) == 3 and all(c["nonzero"] > 2000 for c in s0["canvasInk"]) and "".join(s0["legend"]) == "负面中性正面" and bounds_ok, {"ink": s0["canvasInk"], "bar_bounds": bar_bounds, "legend": s0["legend"]})
         chk("Q1", "初始总声量 = 数据总条数", s0["total"] == str(exp["n"]) and s0["n"] == exp["n"], {"shown": s0["total"], "expect": exp["n"]})
         chk("Q2", "负面占比 = round(负面/总数)", s0["neg"] == "%d（%d%%）" % (exp["neg"], exp["negPct"]), {"shown": s0["neg"]})
         heats = [r["heat"] for r in s0["alertRows"]]
