@@ -1,0 +1,72 @@
+{
+ "package": "舆情监测看板 · Visual Coding 题包（数据看板·专家）",
+ "version": "1.0.0",
+ "hash": "sha256",
+ "file_count": 16,
+ "files": {
+  "01_原始需求.md": {
+   "sha256": "a6552f12d8e9f86e99db6cd7b52bd9d48e4436ed31377ba297ab114ed1592279",
+   "bytes": 3384
+  },
+  "02_输入素材/舆情数据.js": {
+   "sha256": "46aee1d0c84bc5949a9b52078e5cde87dc30f77b6bc3cda428688b6e16d1c4d4",
+   "bytes": 35653
+  },
+  "02_输入素材/字段说明.md": {
+   "sha256": "a2ddc15267f8b8f1e257bf69ab391330ff4586548edbfb8747df05fb4b52c00d",
+   "bytes": 1185
+  },
+  "02_输入素材/gen_assets.py": {
+   "sha256": "075991a1d00a126c4562e9ea2fafc7b8ec790756ec785d6b85684d12d889b45a",
+   "bytes": 2944
+  },
+  "03_参考成品/index.html": {
+   "sha256": "0e148ce7d5bbd792c1a73ae54357da61182c51fef6557aa3d40619eeae344eee",
+   "bytes": 12186
+  },
+  "03_参考成品/README.md": {
+   "sha256": "f85a5f24ebef85336b79431c58a1eb8e880548ca71d3cfb169bc0be595c6aa8d",
+   "bytes": 1728
+  },
+  "04_验收rubric.md": {
+   "sha256": "be64180f235b349989954fd811950b287700e57bf637a887a243c094002d7aa3",
+   "bytes": 2145
+  },
+  "README.md": {
+   "sha256": "03f0d6141ddebaa560613e51484c7162eb105aea1589b444a31bc6838d116451",
+   "bytes": 1347
+  },
+  "SOURCES.md": {
+   "sha256": "f0a6f2621a7bd85382eb6097396c4a2a24975637f7c2fc05d7fa6c91ccdc6aaf",
+   "bytes": 732
+  },
+  "uniqueness_check.md": {
+   "sha256": "aa472e222d1a0de0b83267c5c512ac1625f7da43f40a43359469185e10ea69e7",
+   "bytes": 1511
+  },
+  "VERIFICATION.md": {
+   "sha256": "2102e4390f65e5b099720f5d2e07a460d2607e8665721da996c2dfde6a1e8465",
+   "bytes": 3615
+  },
+  "verify.py": {
+   "sha256": "74bf698fcbc81653d994e9b0bd2c3e81e692de1fb897f0242e13da3bd83b3e2c",
+   "bytes": 19435
+  },
+  "evidence/01_initial.png": {
+   "sha256": "acff9f1053d11866bf5daadff32a753d2325c09146b93177280b9a5af1e71337",
+   "bytes": 65707
+  },
+  "evidence/02_today.png": {
+   "sha256": "64c7cec44e2de8b781c9af728a8b7a2c3fb08166a42f1781cd10579faaec1f80",
+   "bytes": 54442
+  },
+  "evidence/03_empty.png": {
+   "sha256": "379a138485fae518f08dc2ee1ef0d8e124dd292ec8bf988e6fa7be9364e2bf0d",
+   "bytes": 43421
+  },
+  "evidence/_browser_run.json": {
+   "sha256": "7c9c94c6410ca83e6ab6c3bed2ae695e5706c173036d4290c5d12091e134a9a2",
+   "bytes": 2559
+  }
+ }
+}
